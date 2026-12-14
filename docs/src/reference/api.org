@@ -98,7 +98,7 @@ Defined in =src/runtime-property.lisp=.
 (cl-cc/javascript:%js-loose-eq a b)
 #+end_src
 
-JS == with type coercion.
+JS ~==~ with type coercion.
 
 Defined in =src/runtime.lisp=.
 
@@ -107,7 +107,7 @@ Defined in =src/runtime.lisp=.
 (cl-cc/javascript:%js-strict-eq a b)
 #+end_src
 
-JS === strict equality, no coercion.
+JS ~===~ strict equality, no coercion.
 
 Defined in =src/runtime.lisp=.
 
@@ -1469,7 +1469,7 @@ Defined in =src/runtime-object.lisp=.
 (cl-cc/javascript:%js-object-is a b)
 #+end_src
 
-Object.is — like === but handles NaN and -0.
+Object.is — like ~===~ but handles NaN and -0.
 
 Defined in =src/runtime-object-ops.lisp=.
 
