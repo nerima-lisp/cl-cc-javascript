@@ -108,7 +108,7 @@
 - Definition: Date values, Temporal operations and time-zone integration.
 - Package: cl-cc/javascript/dates
 - Key types: js-date
-- Key functions: %js-temporal-instant, /js-temporal-global/
+- Key functions: %js-temporal-instant, *js-temporal-global*
 - Other contexts: JavaScript features register syntax callbacks through =syntax=; =syntax= does not import feature packages.
 
 * intl
