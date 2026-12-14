@@ -1,0 +1,2884 @@
+#+TITLE: API Reference
+Every symbol /defined in this repository/ and exported from the =cl-cc/javascript= package, in the order and under the groupings =src/package.lisp= itself uses for its =:export= list. Lambda lists are reproduced from the definitions in =src/=. A further ~70 exports are symbols re-exported from sibling =nerima-lisp= packages rather than defined here — see [[*Re-exported symbols][Re-exported symbols]] at the end of this page for why they're exported at all and where their own documentation lives.
+
+* Reading this page
+Symbols prefixed with =%js-= are *runtime bridge helpers*. They are not an API to call by hand: the parser emits calls to them, and cl-cc's backend resolves them through the bridge provider registered in =src/runtime-bridge-provider.lisp=. They are exported because generated code has to name them. The handful of symbols without the prefix — =tokenize-js-source=, =parse-js-source=, =parse-js-module=, =js-program-forms= and the =js-exception= condition — are the surface most callers want; see [[file:../getting-started.org][Quick Start]].
+
+Two conventions hold across the whole page, so they are not repeated per entry.
+
+*Signals.* A runtime helper signals =js-exception= wherever the ECMAScript specification defines a thrown error, and otherwise propagates standard Common Lisp conditions (=type-error=, =division-by-zero=) for inputs the code generator does not produce. Entries that deviate say so. See [[file:conditions.org][Conditions]].
+
+*Undefined.* =+js-undefined+= (the keyword =:js-undefined=) is the sentinel for JavaScript =undefined=, and =+js-null+= (=:js-null=) is =null=. Neither is =nil=: =nil= and =t= are JavaScript =false= and =true=. See [[file:../guide/core-concepts.org::*The value model][Core Concepts]].
+
+* Entry points
+** =tokenize-js-source=
+#+begin_src lisp
+(cl-cc/javascript:tokenize-js-source source)
+#+end_src
+
+Tokenize JavaScript SOURCE string into a list of token plists.
+
+Defined in =src/lexer-operator.lisp=.
+
+** =parse-js-source=
+#+begin_src lisp
+(cl-cc/javascript:parse-js-source source)
+#+end_src
+
+Parse a JavaScript SOURCE string and return a list of top-level AST nodes.
+
+Defined in =src/parser.lisp=.
+
+** =parse-js-module=
+#+begin_src lisp
+(cl-cc/javascript:parse-js-module source)
+#+end_src
+
+Parse a JavaScript ES module SOURCE string. Identical to =parse-js-source= today (import/export syntax already parses unconditionally); kept as its own named entry point for callers who mean "this is a module", ahead of any future module-only validation.
+
+Defined in =src/parser.lisp=.
+
+** =js-program-forms=
+#+begin_src lisp
+(cl-cc/javascript:js-program-forms source)
+#+end_src
+
+Parse JS SOURCE prepending the standard-globals prelude.
+
+Defined in =src/runtime-builtins-prelude.lisp=.
+
+** =%js-make-console=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-console)
+#+end_src
+
+Construct the JS `console' global object from /%js-console-method-specs/.
+
+Defined in =src/runtime-console.lisp=.
+
+* JS-specific unary / binary operators
+** =%js-typeof=
+#+begin_src lisp
+(cl-cc/javascript:%js-typeof x)
+#+end_src
+
+Return JS typeof string for X.
+
+Defined in =src/runtime.lisp=.
+
+** =%js-instanceof=
+#+begin_src lisp
+(cl-cc/javascript:%js-instanceof obj constructor)
+#+end_src
+
+JS instanceof.
+
+Defined in =src/runtime.lisp=.
+
+** =%js-delete=
+#+begin_src lisp
+(cl-cc/javascript:%js-delete obj key)
+#+end_src
+
+JS delete operator.
+
+Defined in =src/runtime-property.lisp=.
+
+** =%js-in=
+#+begin_src lisp
+(cl-cc/javascript:%js-in key obj)
+#+end_src
+
+JS 'key in obj'.
+
+Defined in =src/runtime-property.lisp=.
+
+** =%js-loose-eq=
+#+begin_src lisp
+(cl-cc/javascript:%js-loose-eq a b)
+#+end_src
+
+JS == with type coercion.
+
+Defined in =src/runtime.lisp=.
+
+** =%js-strict-eq=
+#+begin_src lisp
+(cl-cc/javascript:%js-strict-eq a b)
+#+end_src
+
+JS === strict equality, no coercion.
+
+Defined in =src/runtime.lisp=.
+
+** =%js-optional-chain=
+#+begin_src lisp
+(cl-cc/javascript:%js-optional-chain obj key)
+#+end_src
+
+Return nil if OBJ is null/undefined, else %js-get-prop.
+
+Defined in =src/runtime-property.lisp=.
+
+** =%js-optional-call=
+#+begin_src lisp
+(cl-cc/javascript:%js-optional-call func &rest args)
+#+end_src
+
+Call FUNC with ARGS unless FUNC is null/undefined.
+
+Defined in =src/runtime-property.lisp=.
+
+** =%js-optional-method-call=
+#+begin_src lisp
+(cl-cc/javascript:%js-optional-method-call obj key &rest args)
+#+end_src
+
+obj?.method(args) — short-circuit to undefined when OBJ is null/undefined.
+
+Defined in =src/runtime-property.lisp=.
+
+** =%js-spread=
+#+begin_src lisp
+(cl-cc/javascript:%js-spread iterable)
+#+end_src
+
+Expand iterable into a CL list (for use with apply).
+
+Defined in =src/runtime-class.lisp=.
+
+* Destructuring
+** =%js-destructure-array=
+#+begin_src lisp
+(cl-cc/javascript:%js-destructure-array arr &rest indices-and-defaults)
+#+end_src
+
+Array-destructuring rest helper.
+
+Defined in =src/runtime-object-ops.lisp=.
+
+** =%js-destructure-object=
+#+begin_src lisp
+(cl-cc/javascript:%js-destructure-object obj &rest keys-and-defaults)
+#+end_src
+
+Object-destructuring rest helper.
+
+Defined in =src/runtime-object-ops.lisp=.
+
+* String / template helpers
+** =%js-template-string=
+#+begin_src lisp
+(cl-cc/javascript:%js-template-string parts)
+#+end_src
+
+Concatenate template literal parts (already evaluated).
+
+Defined in =src/runtime-property.lisp=.
+
+** =%js-to-string=
+#+begin_src lisp
+(cl-cc/javascript:%js-to-string x)
+#+end_src
+
+JS ToString coercion.
+
+Defined in =src/runtime-property.lisp=.
+
+* Property access / object construction
+** =%js-get-prop=
+#+begin_src lisp
+(cl-cc/javascript:%js-get-prop obj key)
+#+end_src
+
+Get property KEY from JS object/array/string.
+
+Defined in =src/runtime-property.lisp=.
+
+** =%js-set-prop=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-prop obj key value)
+#+end_src
+
+Set property KEY on JS object/array.
+
+Defined in =src/runtime-property.lisp=.
+
+** =%js-make-object=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-object &rest key-value-pairs)
+#+end_src
+
+Create a JS object from alternating key/value args.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-make-array=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-array &rest elements)
+#+end_src
+
+Create a JS array from ELEMENTS.
+
+Defined in =src/runtime-array-core.lisp=.
+
+* Private class fields
+** =%js-class-private-field-get=
+#+begin_src lisp
+(cl-cc/javascript:%js-class-private-field-get obj field-name)
+#+end_src
+
+Read a private field from OBJ.
+
+Defined in =src/runtime-class.lisp=.
+
+** =%js-class-private-field-set=
+#+begin_src lisp
+(cl-cc/javascript:%js-class-private-field-set obj field-name value)
+#+end_src
+
+Write a private field on OBJ.
+
+Defined in =src/runtime-class.lisp=.
+
+** =%js-has-private-field=
+#+begin_src lisp
+(cl-cc/javascript:%js-has-private-field obj field-name)
+#+end_src
+
+True if OBJ has the named private field.
+
+Defined in =src/runtime-class.lisp=.
+
+* Promise type
+** =js-promise-p=
+#+begin_src lisp
+(cl-cc/javascript:js-promise-p object)
+#+end_src
+
+True when OBJECT is a =js-promise= structure.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =js-promise-value=
+#+begin_src lisp
+(cl-cc/javascript:js-promise-value promise)
+#+end_src
+
+Settled value of PROMISE.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =js-promise-rejected-p=
+#+begin_src lisp
+(cl-cc/javascript:js-promise-rejected-p promise)
+#+end_src
+
+True when PROMISE settled as rejected.
+
+Defined in =src/runtime-promise.lisp=.
+
+* Async / generator
+** =%js-yield=
+#+begin_src lisp
+(cl-cc/javascript:%js-yield &optional (value +js-undefined+))
+#+end_src
+
+Suspend the active generator body, handing VALUE to its consumer, and resume with whatever the next =.next(v)= / =.throw(e)= / =.return(v)= call sends — returning V, raising E at this point, or unwinding out to end the body.
+
+Defined in =src/runtime-generator.lisp=.
+
+** =%js-yield-from=
+#+begin_src lisp
+(cl-cc/javascript:%js-yield-from iterable)
+#+end_src
+
+yield* — drain ITERABLE into the active generator by reusing %js-for-of, so each drained element suspends/resumes exactly like a direct yield.
+
+Defined in =src/runtime-generator.lisp=.
+
+** =%js-await=
+#+begin_src lisp
+(cl-cc/javascript:%js-await promise)
+#+end_src
+
+Synchronously unwrap a promise (for simplified async model).
+
+Defined in =src/runtime-promise.lisp=.
+
+** =%js-async=
+#+begin_src lisp
+(cl-cc/javascript:%js-async thunk)
+#+end_src
+
+Execute THUNK, wrapping result/exception in a promise.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =%js-make-async=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-async fn)
+#+end_src
+
+Wrap FN as an async function: invoking it returns a resolved/rejected promise.
+
+Defined in =src/runtime-generator.lisp=.
+
+** =%js-make-async-generator=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-async-generator fn)
+#+end_src
+
+Simplified async generator: delegates to %js-make-async.
+
+Defined in =src/runtime-generator.lisp=.
+
+** =%js-make-generator=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-generator body-fn)
+#+end_src
+
+Return a JS iterator object that runs BODY-FN as a suspend/resume coroutine: each =.next()= / =.throw()= / =.return()= call resumes it for exactly one step and blocks until it yields, returns, or throws.
+
+Defined in =src/runtime-generator.lisp=.
+
+** =%js-generator-next=
+#+begin_src lisp
+(cl-cc/javascript:%js-generator-next gen &optional (value +js-undefined+))
+#+end_src
+
+Advance GEN by one step (delegates to its 'next' method).
+
+Defined in =src/runtime-generator.lisp=.
+
+** =%js-wrap-generator-body=
+#+begin_src lisp
+(cl-cc/javascript:%js-wrap-generator-body body-fn)
+#+end_src
+
+Return a function that, when called, produces a fresh generator from BODY-FN.
+
+Defined in =src/runtime-generator.lisp=.
+
+* Temporal API (ES2026)
+** =*js-temporal-global*=
+#+begin_src lisp
+cl-cc/javascript:*js-temporal-global*
+#+end_src
+
+The Temporal global namespace (immutable datetime API, ES2026).
+
+Defined in =src/runtime-temporal-global.lisp=.
+
+** =%js-temporal-instant=
+#+begin_src lisp
+(cl-cc/javascript:%js-temporal-instant unix-seconds)
+#+end_src
+
+epochMilliseconds.
+
+Defined in =src/runtime-temporal.lisp=.
+
+** =%js-temporal-plain-date=
+#+begin_src lisp
+(cl-cc/javascript:%js-temporal-plain-date year month day)
+#+end_src
+
+month.
+
+Defined in =src/runtime-temporal.lisp=.
+
+** =%js-temporal-plain-time=
+#+begin_src lisp
+(cl-cc/javascript:%js-temporal-plain-time hour minute second &optional (ms 0) (us 0) (ns 0))
+#+end_src
+
+minute.
+
+Defined in =src/runtime-temporal-datetime.lisp=.
+
+** =%js-temporal-plain-datetime=
+#+begin_src lisp
+(cl-cc/javascript:%js-temporal-plain-datetime year month day hour minute second)
+#+end_src
+
+month.
+
+Defined in =src/runtime-temporal-datetime.lisp=.
+
+** =%js-temporal-zoned-datetime=
+#+begin_src lisp
+(cl-cc/javascript:%js-temporal-zoned-datetime year month day hour minute second tz)
+#+end_src
+
+month.
+
+Defined in =src/runtime-temporal-datetime.lisp=.
+
+** =%js-temporal-duration=
+#+begin_src lisp
+(cl-cc/javascript:%js-temporal-duration &key (years 0) (months 0) (weeks 0) (days 0) (hours 0) (minutes 0) (seconds 0) (milliseconds 0) (microseconds 0) (nanoseconds 0))
+#+end_src
+
+months.
+
+Defined in =src/runtime-temporal-duration.lisp=.
+
+** =%js-temporal-plain-year-month=
+#+begin_src lisp
+(cl-cc/javascript:%js-temporal-plain-year-month year month)
+#+end_src
+
+month.
+
+Defined in =src/runtime-temporal.lisp=.
+
+** =%js-temporal-plain-month-day=
+#+begin_src lisp
+(cl-cc/javascript:%js-temporal-plain-month-day month day)
+#+end_src
+
+day.
+
+Defined in =src/runtime-temporal.lisp=.
+
+* ES2025 TypedArray
+** =%js-uint8-from-hex=
+#+begin_src lisp
+(cl-cc/javascript:%js-uint8-from-hex hex-str)
+#+end_src
+
+Uint8Array.fromHex(string) — ES2025.
+
+Defined in =src/runtime-typed-arrays-encoding.lisp=.
+
+** =%js-uint8-from-base64=
+#+begin_src lisp
+(cl-cc/javascript:%js-uint8-from-base64 b64-str &optional opts)
+#+end_src
+
+Uint8Array.fromBase64(string) — ES2025.
+
+Defined in =src/runtime-typed-arrays-encoding.lisp=.
+
+** =%js-uint8-to-hex=
+#+begin_src lisp
+(cl-cc/javascript:%js-uint8-to-hex ta)
+#+end_src
+
+Uint8Array.prototype.toHex() — ES2025.
+
+Defined in =src/runtime-typed-arrays-encoding.lisp=.
+
+** =%js-uint8-to-base64=
+#+begin_src lisp
+(cl-cc/javascript:%js-uint8-to-base64 ta &optional opts)
+#+end_src
+
+Uint8Array.prototype.toBase64() — ES2025.
+
+Defined in =src/runtime-typed-arrays-encoding.lisp=.
+
+* Exception handling
+** =js-exception=
+#+begin_src lisp
+(cl-cc/javascript:js-exception)
+#+end_src
+
+Condition signalled by =%js-throw= for a JavaScript =throw=. The thrown JS value is read back with =js-exception-value=.
+
+Defined in =src/runtime-control.lisp=.
+
+** =js-exception-value=
+#+begin_src lisp
+(cl-cc/javascript:js-exception-value condition)
+#+end_src
+
+The JS value carried by a JS-EXCEPTION.
+
+Defined in =src/runtime-control.lisp=.
+
+** =%js-throw=
+#+begin_src lisp
+(cl-cc/javascript:%js-throw value)
+#+end_src
+
+Signal =js-exception= carrying VALUE. This is the JavaScript =throw= statement.
+
+Defined in =src/runtime-control.lisp=.
+
+** =%js-try-catch-finally=
+#+begin_src lisp
+(cl-cc/javascript:%js-try-catch-finally try-thunk catch-thunk finally-thunk)
+#+end_src
+
+Execute TRY-THUNK; on JS exception call CATCH-THUNK with the value.
+
+Defined in =src/runtime-control.lisp=.
+
+* Iteration protocols
+** =%js-for-in=
+#+begin_src lisp
+(cl-cc/javascript:%js-for-in obj body-fn)
+#+end_src
+
+Execute BODY-FN for each enumerable string key in OBJ.
+
+Defined in =src/runtime-control.lisp=.
+
+** =%js-for-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-for-of iterable body-fn)
+#+end_src
+
+Execute BODY-FN for each element of ITERABLE.
+
+Defined in =src/runtime-control.lisp=.
+
+* Module system
+** =%js-new=
+#+begin_src lisp
+(cl-cc/javascript:%js-new constructor &optional (args nil))
+#+end_src
+
+Instantiate a JS class.
+
+Defined in =src/runtime-class.lisp=.
+
+** =%js-import=
+#+begin_src lisp
+(cl-cc/javascript:%js-import module-name &optional with-opts)
+#+end_src
+
+Dynamic import host hook returning a resolved module namespace promise.
+
+Defined in =src/runtime-module.lisp=.
+
+** =%js-import-meta=
+#+begin_src lisp
+(cl-cc/javascript:%js-import-meta)
+#+end_src
+
+Return host metadata for import.meta.
+
+Defined in =src/runtime-module.lisp=.
+
+** =%js-export=
+#+begin_src lisp
+(cl-cc/javascript:%js-export kind value &optional from-module declaration-names)
+#+end_src
+
+Record a module export and return VALUE.
+
+Defined in =src/runtime-module.lisp=.
+
+** =%js-debugger=
+#+begin_src lisp
+(cl-cc/javascript:%js-debugger)
+#+end_src
+
+JS debugger statement — no-op.
+
+Defined in =src/runtime-class.lisp=.
+
+** =%js-new-target=
+#+begin_src lisp
+(cl-cc/javascript:%js-new-target)
+#+end_src
+
+Return new.target — undefined outside a constructor.
+
+Defined in =src/runtime-ops.lisp=.
+
+* Operator helpers (bitwise, shift, unary, increment)
+** =%js-bitwise-not=
+#+begin_src lisp
+(cl-cc/javascript:%js-bitwise-not x)
+#+end_src
+
+JS ~x: flip all 32 bits then sign-extend.
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-bitwise-or=
+#+begin_src lisp
+(cl-cc/javascript:%js-bitwise-or a b)
+#+end_src
+
+JS =a | b=. Both operands are coerced to 32-bit integers and the result is sign-extended.
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-bitwise-and=
+#+begin_src lisp
+(cl-cc/javascript:%js-bitwise-and a b)
+#+end_src
+
+JS =a & b=. Both operands are coerced to 32-bit integers and the result is sign-extended.
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-bitwise-xor=
+#+begin_src lisp
+(cl-cc/javascript:%js-bitwise-xor a b)
+#+end_src
+
+JS =a ^ b=. Both operands are coerced to 32-bit integers and the result is sign-extended.
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-shift-left=
+#+begin_src lisp
+(cl-cc/javascript:%js-shift-left a b)
+#+end_src
+
+JS a << b (b taken mod 32).
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-shift-right=
+#+begin_src lisp
+(cl-cc/javascript:%js-shift-right a b)
+#+end_src
+
+JS a >> b, arithmetic (signed).
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-unsigned-shift-right=
+#+begin_src lisp
+(cl-cc/javascript:%js-unsigned-shift-right a b)
+#+end_src
+
+JS a >>> b, logical (unsigned, always non-negative).
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-unary-plus=
+#+begin_src lisp
+(cl-cc/javascript:%js-unary-plus x)
+#+end_src
+
+JS unary +: numeric coercion.
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-postfix-inc=
+#+begin_src lisp
+(cl-cc/javascript:%js-postfix-inc val)
+#+end_src
+
+Value of the postfix =x++= expression, which is the operand /before/ incrementing. The store itself is emitted separately by the parser.
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-postfix-dec=
+#+begin_src lisp
+(cl-cc/javascript:%js-postfix-dec val)
+#+end_src
+
+Value of the postfix =x--= expression, which is the operand /before/ decrementing. The store itself is emitted separately by the parser.
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-prefix-inc=
+#+begin_src lisp
+(cl-cc/javascript:%js-prefix-inc val)
+#+end_src
+
+JS =++x=: coerce VAL to a number and add one.
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-prefix-dec=
+#+begin_src lisp
+(cl-cc/javascript:%js-prefix-dec val)
+#+end_src
+
+JS =--x=: coerce VAL to a number and subtract one.
+
+Defined in =src/runtime-ops.lisp=.
+
+* Class / accessor helpers
+** =%js-accessor=
+#+begin_src lisp
+(cl-cc/javascript:%js-accessor kind fn)
+#+end_src
+
+Tag FN as a get/set accessor descriptor.
+
+Defined in =src/runtime-ops.lisp=.
+
+** =%js-make-regex=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-regex pattern &optional (flags ""))
+#+end_src
+
+Create a JS RegExp from PATTERN and FLAGS strings.
+
+Defined in =src/runtime-regex-api.lisp=.
+
+** =%js-assign-pattern=
+#+begin_src lisp
+(cl-cc/javascript:%js-assign-pattern lhs rhs)
+#+end_src
+
+Fallback for destructuring assignment to a non-simple LHS: returns RHS.
+
+Defined in =src/runtime-ops.lisp=.
+
+* Resource management
+** =%js-using-register=
+#+begin_src lisp
+(cl-cc/javascript:%js-using-register resource)
+#+end_src
+
+Register RESOURCE for disposal at scope exit (simplified: identity).
+
+Defined in =src/runtime-ops.lisp=.
+
+* Console helpers
+** =%js-console-log=
+#+begin_src lisp
+(cl-cc/javascript:%js-console-log &rest args)
+#+end_src
+
+JS =console.log=. Writes each argument to standard output as a JS string, space separated, and returns =+js-undefined+=.
+
+Defined in =src/runtime-console.lisp=.
+
+** =%js-console-error=
+#+begin_src lisp
+(cl-cc/javascript:%js-console-error &rest args)
+#+end_src
+
+JS =console.error=. As =%js-console-log=, but writes to =*error-output*=.
+
+Defined in =src/runtime-console.lisp=.
+
+** =%js-console-warn=
+#+begin_src lisp
+(cl-cc/javascript:%js-console-warn &rest args)
+#+end_src
+
+JS =console.warn=. As =%js-console-log=, but writes to =*error-output*= behind a ="Warning: "= prefix.
+
+Defined in =src/runtime-console.lisp=.
+
+* Truthiness / nullish helpers
+** =%js-truthy=
+#+begin_src lisp
+(cl-cc/javascript:%js-truthy x)
+#+end_src
+
+JS truthiness: false, 0, NaN, "", null, undefined are falsy.
+
+Defined in =src/runtime.lisp=.
+
+** =%js-not-nullish=
+#+begin_src lisp
+(cl-cc/javascript:%js-not-nullish x)
+#+end_src
+
+True if X is not null or undefined.
+
+Defined in =src/runtime.lisp=.
+
+* Global number-parsing helpers (referenced in js-program-forms)
+** =%js-parse-int=
+#+begin_src lisp
+(cl-cc/javascript:%js-parse-int s &optional (radix 10))
+#+end_src
+
+Parse integer from string S in the given RADIX (default 10).
+
+Defined in =src/runtime-builtins-globals.lisp=.
+
+** =%js-parse-float=
+#+begin_src lisp
+(cl-cc/javascript:%js-parse-float s)
+#+end_src
+
+JS parseFloat: parse the LONGEST leading numeric prefix of S (so "3.14abc" -> 3.14), or NaN when there is no leading number.
+
+Defined in =src/runtime-builtins-globals.lisp=.
+
+** =%js-is-nan=
+#+begin_src lisp
+(cl-cc/javascript:%js-is-nan x)
+#+end_src
+
+Return true if X converts to NaN.
+
+Defined in =src/runtime-builtins-globals.lisp=.
+
+** =%js-is-finite=
+#+begin_src lisp
+(cl-cc/javascript:%js-is-finite x)
+#+end_src
+
+Return true if X is finite (not NaN, not Infinity).
+
+Defined in =src/runtime-builtins-globals.lisp=.
+
+* Built-in dispatch table
+** =*js-builtin-map*=
+#+begin_src lisp
+cl-cc/javascript:*js-builtin-map*
+#+end_src
+
+Dispatch table from JS built-in name to CL function.
+
+Defined in =src/runtime-builtins-table.lisp=.
+
+* Math built-ins
+** =%js-math-abs=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-abs x)
+#+end_src
+
+Bridge for =Math.abs=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-ceil=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-ceil x)
+#+end_src
+
+Bridge for =Math.ceil=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-floor=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-floor x)
+#+end_src
+
+Bridge for =Math.floor=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-round=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-round x)
+#+end_src
+
+Bridge for =Math.round=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-max=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-max &rest args)
+#+end_src
+
+Bridge for =Math.max=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-min=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-min &rest args)
+#+end_src
+
+Bridge for =Math.min=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-pow=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-pow base exp)
+#+end_src
+
+Bridge for =Math.pow=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-sqrt=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-sqrt x)
+#+end_src
+
+Bridge for =Math.sqrt=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-log=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-log x)
+#+end_src
+
+Bridge for =Math.log=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-log2=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-log2 x)
+#+end_src
+
+Bridge for =Math.log2=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-log10=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-log10 x)
+#+end_src
+
+Bridge for =Math.log10=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-exp=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-exp x)
+#+end_src
+
+Bridge for =Math.exp=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-sin=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-sin x)
+#+end_src
+
+Bridge for =Math.sin=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-cos=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-cos x)
+#+end_src
+
+Bridge for =Math.cos=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-tan=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-tan x)
+#+end_src
+
+Bridge for =Math.tan=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-asin=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-asin x)
+#+end_src
+
+Bridge for =Math.asin=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-acos=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-acos x)
+#+end_src
+
+Bridge for =Math.acos=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-atan=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-atan x)
+#+end_src
+
+Bridge for =Math.atan=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-atan2=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-atan2 y x)
+#+end_src
+
+Bridge for =Math.atan2=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-hypot=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-hypot &rest args)
+#+end_src
+
+Bridge for =Math.hypot=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-trunc=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-trunc x)
+#+end_src
+
+Bridge for =Math.trunc=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-sign=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-sign x)
+#+end_src
+
+Bridge for =Math.sign=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-clz32=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-clz32 x)
+#+end_src
+
+Count leading zeros in the 32-bit representation.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-fround=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-fround x)
+#+end_src
+
+Bridge for =Math.fround=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-f16round=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-f16round x)
+#+end_src
+
+Bridge for =Math.f16round=.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-imul=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-imul a b)
+#+end_src
+
+32-bit integer multiply, sign-extended.
+
+Defined in =src/runtime-math.lisp=.
+
+** =%js-math-random=
+#+begin_src lisp
+(cl-cc/javascript:%js-math-random)
+#+end_src
+
+Bridge for =Math.random=.
+
+Defined in =src/runtime-math.lisp=.
+
+* Array built-ins
+** =%js-array-for-each=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-for-each arr fn)
+#+end_src
+
+Call FN(element, index, arr) for each element of ARR; returns undefined (JS Array.prototype.forEach).
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-push=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-push arr val)
+#+end_src
+
+Append VAL to ARR; return new length.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-pop=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-pop arr)
+#+end_src
+
+Remove and return last element, or undefined.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-shift=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-shift arr)
+#+end_src
+
+Remove and return first element.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-unshift=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-unshift arr &rest items)
+#+end_src
+
+Prepend ITEMS to ARR; return new length.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-splice=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-splice arr start &optional (delete-count nil delete-count-supplied-p) &rest items)
+#+end_src
+
+Splice: remove DELETE-COUNT elements at START, insert ITEMS.
+
+Defined in =src/runtime-array-transforms.lisp=.
+
+** =%js-array-slice=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-slice arr &optional (start 0) (end nil))
+#+end_src
+
+Return a new array slice.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-concat=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-concat arr &rest others)
+#+end_src
+
+Concatenate ARR with OTHERS.
+
+Defined in =src/runtime-array-transforms.lisp=.
+
+** =%js-array-join=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-join arr &optional (sep ","))
+#+end_src
+
+Join array elements with separator.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-reverse=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-reverse arr)
+#+end_src
+
+Reverse ARR in place; return ARR.
+
+Defined in =src/runtime-array-transforms.lisp=.
+
+** =%js-array-sort=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-sort arr &optional compare-fn)
+#+end_src
+
+Sort ARR in place; return ARR.
+
+Defined in =src/runtime-array-transforms.lisp=.
+
+** =%js-array-flat=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-flat arr &optional (depth 1))
+#+end_src
+
+Flatten ARR up to DEPTH levels.
+
+Defined in =src/runtime-array-transforms.lisp=.
+
+** =%js-array-flat-map=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-flat-map arr fn)
+#+end_src
+
+Map FN then flatten one level.
+
+Defined in =src/runtime-array-transforms.lisp=.
+
+** =%js-array-map=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-map arr fn)
+#+end_src
+
+Map FN over ARR, returning new array.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-filter=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-filter arr fn)
+#+end_src
+
+Filter ARR by predicate FN.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-reduce=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-reduce arr fn &optional (init +js-undefined+))
+#+end_src
+
+Bridge for =Array.prototype.reduce=.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-reduce-right=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-reduce-right arr fn &optional (init +js-undefined+))
+#+end_src
+
+Bridge for =Array.prototype.reduceRight=.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-find=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-find arr fn)
+#+end_src
+
+Return first element satisfying FN, or undefined.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-find-index=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-find-index arr pred)
+#+end_src
+
+Bridge for =Array.prototype.findIndex=.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-every=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-every arr fn)
+#+end_src
+
+Bridge for =Array.prototype.every=.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-some=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-some arr fn)
+#+end_src
+
+Bridge for =Array.prototype.some=.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-includes=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-includes arr val &optional (from 0))
+#+end_src
+
+True if ARR contains VAL starting from FROM.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-index-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-index-of arr val &optional (from 0))
+#+end_src
+
+Return first index of VAL in ARR, or -1.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-last-index-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-last-index-of arr val &optional (from nil))
+#+end_src
+
+Return last index of VAL in ARR, or -1.
+
+Defined in =src/runtime-array-core.lisp=.
+
+** =%js-array-fill=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-fill arr value &optional (start 0) (end nil))
+#+end_src
+
+Fill ARR[start..end] with VALUE.
+
+Defined in =src/runtime-array-transforms.lisp=.
+
+** =%js-array-copy-within=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-copy-within arr target &optional (start 0) (end nil))
+#+end_src
+
+Copy elements within ARR.
+
+Defined in =src/runtime-array-transforms.lisp=.
+
+** =%js-array-entries=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-entries arr)
+#+end_src
+
+Bridge for =Array.prototype.entries=.
+
+Defined in =src/runtime-array-iterators.lisp=.
+
+** =%js-array-keys=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-keys arr)
+#+end_src
+
+Bridge for =Array.prototype.keys=.
+
+Defined in =src/runtime-array-iterators.lisp=.
+
+** =%js-array-from=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-from items &optional (map-fn +js-undefined+) (this-arg +js-undefined+))
+#+end_src
+
+JS Array.from — collects an iterable or array-like object into a fresh array.
+
+Defined in =src/runtime-array-from.lisp=.
+
+** =%js-array-from-async=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-from-async items &optional (map-fn +js-undefined+) (this-arg +js-undefined+))
+#+end_src
+
+ES2024 Array.fromAsync in the runtime's synchronous Promise model.
+
+Defined in =src/runtime-array-from.lisp=.
+
+** =%js-array-is-array=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-is-array x)
+#+end_src
+
+True if X is a JS array.
+
+Defined in =src/runtime-array-from.lisp=.
+
+* Object built-ins
+** =%js-object-keys=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-keys obj)
+#+end_src
+
+Bridge for =Object.keys=.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-object-values=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-values obj)
+#+end_src
+
+Bridge for =Object.values=.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-object-entries=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-entries obj)
+#+end_src
+
+Bridge for =Object.entries=.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-object-assign=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-assign target &rest sources)
+#+end_src
+
+Copy all enumerable own properties from SOURCES to TARGET.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-object-create=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-create proto)
+#+end_src
+
+Create object with PROTO as prototype.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-object-define-property=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-define-property obj key descriptor)
+#+end_src
+
+Bridge for =Object.defineProperty=.
+
+Defined in =src/runtime-builtins-object.lisp=.
+
+** =%js-object-define-properties=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-define-properties obj props)
+#+end_src
+
+Bridge for =Object.defineProperties=.
+
+Defined in =src/runtime-builtins-object.lisp=.
+
+** =%js-object-get-prototype-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-get-prototype-of obj)
+#+end_src
+
+Return prototype of OBJ.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-object-set-prototype-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-set-prototype-of obj proto)
+#+end_src
+
+Set prototype of OBJ.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-object-get-own-property-descriptor=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-get-own-property-descriptor obj key)
+#+end_src
+
+Bridge for =Object.getOwnPropertyDescriptor=.
+
+Defined in =src/runtime-builtins-object.lisp=.
+
+** =%js-object-has-own=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-has-own obj key)
+#+end_src
+
+True if OBJ has own property KEY.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-object-from-entries=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-from-entries iterable)
+#+end_src
+
+Create object from [key, value] iterable.
+
+Defined in =src/runtime-object.lisp=.
+
+** =%js-object-is=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-is a b)
+#+end_src
+
+Object.is — like === but handles NaN and -0.
+
+Defined in =src/runtime-object-ops.lisp=.
+
+* String built-ins (ES2015+, ES2024)
+** =%js-string-substring=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-substring s start &optional end)
+#+end_src
+
+JS String.prototype.substring (clamps, swaps start>end, differs from slice).
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-to-well-formed=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-to-well-formed s)
+#+end_src
+
+ES2024 String.prototype.toWellFormed — replace lone surrogates with U+FFFD.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-is-well-formed=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-is-well-formed s)
+#+end_src
+
+ES2024 String.prototype.isWellFormed — return true iff S contains no lone surrogates.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-to-locale-lower-case=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-to-locale-lower-case s)
+#+end_src
+
+Bridge for =String.prototype.toLocaleLowerCase=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-to-locale-upper-case=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-to-locale-upper-case s)
+#+end_src
+
+Bridge for =String.prototype.toLocaleUpperCase=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-locale-compare=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-locale-compare s other &optional locales options)
+#+end_src
+
+ES2015 String.prototype.localeCompare — returns -1, 0, or 1.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-length=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-length s)
+#+end_src
+
+Bridge for the =String.prototype.length= accessor.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-char-at=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-char-at s i)
+#+end_src
+
+Bridge for =String.prototype.charAt=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-char-code-at=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-char-code-at s i)
+#+end_src
+
+Bridge for =String.prototype.charCodeAt=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-concat=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-concat s &rest others)
+#+end_src
+
+Bridge for =String.prototype.concat=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-includes=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-includes s sub &optional (from 0))
+#+end_src
+
+JS String.prototype.includes.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-starts-with=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-starts-with s prefix &optional (pos 0))
+#+end_src
+
+Bridge for =String.prototype.startsWith=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-ends-with=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-ends-with s suffix &optional (end-pos nil))
+#+end_src
+
+Bridge for =String.prototype.endsWith=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-index-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-index-of s sub &optional (from 0))
+#+end_src
+
+JS String.prototype.indexOf.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-last-index-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-last-index-of s sub &optional (from nil))
+#+end_src
+
+JS String.prototype.lastIndexOf.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-match=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-match s pattern)
+#+end_src
+
+Simplified string match (pattern is a string).
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-match-all=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-match-all s pattern)
+#+end_src
+
+Simplified matchAll — returns array of match arrays.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-replace=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-replace s pattern replacement)
+#+end_src
+
+JS String.prototype.replace (string pattern only).
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-replace-all=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-replace-all s pattern replacement)
+#+end_src
+
+JS String.prototype.replaceAll.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-search=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-search s pattern)
+#+end_src
+
+Return index of first match or -1.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-slice=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-slice s &optional (start 0) (end nil))
+#+end_src
+
+JS String.prototype.slice.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-split=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-split s &optional (sep nil) (limit nil))
+#+end_src
+
+JS String.prototype.split.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-trim=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-trim s)
+#+end_src
+
+Bridge for =String.prototype.trim=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-trim-start=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-trim-start s)
+#+end_src
+
+Bridge for =String.prototype.trimStart=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-trim-end=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-trim-end s)
+#+end_src
+
+Bridge for =String.prototype.trimEnd=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-pad-start=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-pad-start s len &optional (fill " "))
+#+end_src
+
+Bridge for =String.prototype.padStart=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-pad-end=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-pad-end s len &optional (fill " "))
+#+end_src
+
+Bridge for =String.prototype.padEnd=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-repeat=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-repeat s n)
+#+end_src
+
+Repeat S n times.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-to-lower-case=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-to-lower-case s)
+#+end_src
+
+Bridge for =String.prototype.toLowerCase=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-to-upper-case=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-to-upper-case s)
+#+end_src
+
+Bridge for =String.prototype.toUpperCase=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-normalize=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-normalize s &optional (form "NFC"))
+#+end_src
+
+JS String.prototype.normalize for NFC, NFD, NFKC, and NFKD.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-from-char-code=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-from-char-code &rest codes)
+#+end_src
+
+String.fromCharCode / String.fromCodePoint — both map code-char over their args.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-from-code-point=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-from-code-point &rest codes)
+#+end_src
+
+Bridge for =String.fromCodePoint=.
+
+Defined in =src/runtime-string.lisp=.
+
+** =%js-string-raw=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-raw strings &rest subs)
+#+end_src
+
+=String.raw`...`= tag: join raw literal portions with substitution values.
+
+Defined in =src/runtime-builtins-globals.lisp=.
+
+** =%js-string-at=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-at s index)
+#+end_src
+
+JS String.prototype.at (negative indexing).
+
+Defined in =src/runtime-string.lisp=.
+
+* Promise built-ins
+** =%js-promise-resolve=
+#+begin_src lisp
+(cl-cc/javascript:%js-promise-resolve value)
+#+end_src
+
+Create a resolved promise.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =%js-promise-reject=
+#+begin_src lisp
+(cl-cc/javascript:%js-promise-reject reason)
+#+end_src
+
+Create a rejected promise.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =%js-promise-all=
+#+begin_src lisp
+(cl-cc/javascript:%js-promise-all promises)
+#+end_src
+
+Resolve all promises; reject on first rejection.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =%js-promise-all-settled=
+#+begin_src lisp
+(cl-cc/javascript:%js-promise-all-settled promises)
+#+end_src
+
+Return array of status objects for all promises.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =%js-promise-any=
+#+begin_src lisp
+(cl-cc/javascript:%js-promise-any promises)
+#+end_src
+
+Resolve with first fulfillment; reject if all reject.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =%js-promise-race=
+#+begin_src lisp
+(cl-cc/javascript:%js-promise-race promises)
+#+end_src
+
+Return the first settled promise.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =%js-promise-with-resolvers=
+#+begin_src lisp
+(cl-cc/javascript:%js-promise-with-resolvers)
+#+end_src
+
+Return object with promise, resolve, reject.
+
+Defined in =src/runtime-promise.lisp=.
+
+** =%js-promise-then=
+#+begin_src lisp
+(cl-cc/javascript:%js-promise-then promise on-fulfilled &optional on-rejected)
+#+end_src
+
+Chain a promise through on-fulfilled / on-rejected callbacks.
+
+Defined in =src/runtime-promise.lisp=.
+
+* Set built-ins
+** =js-set-p=
+#+begin_src lisp
+(cl-cc/javascript:js-set-p object)
+#+end_src
+
+True when OBJECT is a =js-set= structure.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-make-set=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-set)
+#+end_src
+
+Create a new empty ordered JS Set.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-add=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-add s val)
+#+end_src
+
+Bridge for =Set.prototype.add=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-delete=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-delete s val)
+#+end_src
+
+Bridge for =Set.prototype.delete=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-has=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-has s val)
+#+end_src
+
+Bridge for =Set.prototype.has=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-clear=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-clear s)
+#+end_src
+
+Bridge for =Set.prototype.clear=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-size=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-size s)
+#+end_src
+
+Bridge for the =Set.prototype.size= accessor.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-entries=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-entries s)
+#+end_src
+
+Bridge for =Set.prototype.entries=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-keys=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-keys s)
+#+end_src
+
+Bridge for =Set.prototype.keys=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-for-each=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-for-each s fn)
+#+end_src
+
+Bridge for =Set.prototype.forEach=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-union=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-union a b)
+#+end_src
+
+Bridge for =Set.prototype.union=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-intersection=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-intersection a b)
+#+end_src
+
+Bridge for =Set.prototype.intersection=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-difference=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-difference a b)
+#+end_src
+
+Bridge for =Set.prototype.difference=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-symmetric-difference=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-symmetric-difference a b)
+#+end_src
+
+Bridge for =Set.prototype.symmetricDifference=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-is-subset-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-is-subset-of a b)
+#+end_src
+
+Bridge for =Set.prototype.isSubsetOf=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-is-disjoint-from=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-is-disjoint-from a b)
+#+end_src
+
+Bridge for =Set.prototype.isDisjointFrom=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+** =%js-set-is-superset-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-set-is-superset-of a b)
+#+end_src
+
+Bridge for =Set.prototype.isSupersetOf=.
+
+Defined in =src/runtime-collections-set.lisp=.
+
+* Map built-ins (ES2015+)
+** =%js-map-p=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-p x)
+#+end_src
+
+True when X is a JS =Map=.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-make-map=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-map &optional pairs)
+#+end_src
+
+Create a JS Map, optionally seeded from an iterable of [key,val] pairs.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-set=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-set m key value)
+#+end_src
+
+Set KEY → VALUE in Map M, preserving insertion order.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-get=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-get m key)
+#+end_src
+
+Return value at KEY in Map M, or undefined.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-has=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-has m key)
+#+end_src
+
+True if Map M has KEY.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-delete=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-delete m key)
+#+end_src
+
+Remove KEY from Map M; return true if it existed.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-clear=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-clear m)
+#+end_src
+
+Remove all entries from Map M.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-size=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-size m)
+#+end_src
+
+Bridge for the =Map.prototype.size= accessor.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-keys=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-keys m)
+#+end_src
+
+Bridge for =Map.prototype.keys=.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-values=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-values m)
+#+end_src
+
+Bridge for =Map.prototype.values=.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-entries=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-entries m)
+#+end_src
+
+Bridge for =Map.prototype.entries=.
+
+Defined in =src/runtime-map.lisp=.
+
+** =%js-map-for-each=
+#+begin_src lisp
+(cl-cc/javascript:%js-map-for-each m fn)
+#+end_src
+
+Call FN(value, key, map) for each entry in insertion order.
+
+Defined in =src/runtime-map.lisp=.
+
+* WeakMap built-ins (ES2015+)
+** =%js-weak-map-p=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-map-p x)
+#+end_src
+
+True when X is a JS =WeakMap=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-make-weak-map=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-weak-map)
+#+end_src
+
+Construct an empty JS =WeakMap=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-weak-map-set=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-map-set m key value)
+#+end_src
+
+Bridge for =WeakMap.prototype.set=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-weak-map-get=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-map-get m key)
+#+end_src
+
+Bridge for =WeakMap.prototype.get=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-weak-map-has=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-map-has m key)
+#+end_src
+
+Bridge for =WeakMap.prototype.has=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-weak-map-delete=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-map-delete m key)
+#+end_src
+
+Bridge for =WeakMap.prototype.delete=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+* WeakSet built-ins (ES2015+)
+** =%js-weak-set-p=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-set-p x)
+#+end_src
+
+True when X is a JS =WeakSet=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-make-weak-set=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-weak-set)
+#+end_src
+
+Construct an empty JS =WeakSet=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-weak-set-add=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-set-add s value)
+#+end_src
+
+Bridge for =WeakSet.prototype.add=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-weak-set-has=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-set-has s value)
+#+end_src
+
+Bridge for =WeakSet.prototype.has=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-weak-set-delete=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-set-delete s value)
+#+end_src
+
+Bridge for =WeakSet.prototype.delete=.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+* WeakRef / FinalizationRegistry (ES2021)
+** =%js-make-weak-ref=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-weak-ref target)
+#+end_src
+
+Create a WeakRef.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-weak-ref-deref=
+#+begin_src lisp
+(cl-cc/javascript:%js-weak-ref-deref wr)
+#+end_src
+
+=WeakRef.prototype.deref=. Returns the referent, which this portable runtime always retains.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-make-finalization-registry=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-finalization-registry callback)
+#+end_src
+
+Construct a JS =FinalizationRegistry= holding CALLBACK. Registrations are tracked so =unregister= has observable state, but cleanup callbacks are never run by this runtime.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-finreg-register=
+#+begin_src lisp
+(cl-cc/javascript:%js-finreg-register reg target held-value &optional (unregister-token +js-undefined+))
+#+end_src
+
+Register TARGET with HELD-VALUE.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+** =%js-finreg-unregister=
+#+begin_src lisp
+(cl-cc/javascript:%js-finreg-unregister reg token)
+#+end_src
+
+Remove all registrations associated with TOKEN, returning true if any existed.
+
+Defined in =src/runtime-weak-collections.lisp=.
+
+* Symbol (ES2015+)
+** =%js-symbol-p=
+#+begin_src lisp
+(cl-cc/javascript:%js-symbol-p x)
+#+end_src
+
+True when X is a JS =Symbol=.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-make-symbol=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-symbol &optional (description +js-undefined+))
+#+end_src
+
+JS Symbol([description]) — always returns a fresh unique symbol.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-for=
+#+begin_src lisp
+(cl-cc/javascript:%js-symbol-for key)
+#+end_src
+
+Symbol.for(key) — returns the registered symbol for KEY, creating it if absent.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-key-for=
+#+begin_src lisp
+(cl-cc/javascript:%js-symbol-key-for sym)
+#+end_src
+
+Symbol.keyFor(sym) — return the registry key for SYM, or undefined.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-to-string=
+#+begin_src lisp
+(cl-cc/javascript:%js-symbol-to-string sym)
+#+end_src
+
+Symbol.prototype.toString → 'Symbol(desc)'.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-description=
+#+begin_src lisp
+(cl-cc/javascript:%js-symbol-description sym)
+#+end_src
+
+Symbol.prototype.description getter.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-as-key=
+#+begin_src lisp
+(cl-cc/javascript:%js-symbol-as-key sym)
+#+end_src
+
+Convert a JS symbol to its hash-table storage key (string form).
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =*js-symbol-registry*=
+#+begin_src lisp
+cl-cc/javascript:*js-symbol-registry*
+#+end_src
+
+Global symbol registry mapping string keys to js-symbol instances.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =*js-symbol-global*=
+#+begin_src lisp
+cl-cc/javascript:*js-symbol-global*
+#+end_src
+
+The global Symbol object (callable + static methods).
+
+Defined in =src/runtime-symbol.lisp=.
+
+* TypedArray (ES2015+)
+** =%js-make-typed-array=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-typed-array type-name &optional (arg +js-undefined+))
+#+end_src
+
+Construct a TypedArray of TYPE-NAME.
+
+Defined in =src/runtime-typed-arrays.lisp=.
+
+** =%js-ta-get=
+#+begin_src lisp
+(cl-cc/javascript:%js-ta-get ta index)
+#+end_src
+
+Get element at INDEX from TypedArray TA.
+
+Defined in =src/runtime-typed-arrays.lisp=.
+
+** =%js-ta-set=
+#+begin_src lisp
+(cl-cc/javascript:%js-ta-set ta index value)
+#+end_src
+
+Set element at INDEX in TypedArray TA to VALUE.
+
+Defined in =src/runtime-typed-arrays.lisp=.
+
+** =%js-ta-to-array=
+#+begin_src lisp
+(cl-cc/javascript:%js-ta-to-array ta)
+#+end_src
+
+Convert TypedArray to plain JS array.
+
+Defined in =src/runtime-typed-arrays-methods.lisp=.
+
+** =*js-typed-array-method-table*=
+#+begin_src lisp
+cl-cc/javascript:*js-typed-array-method-table*
+#+end_src
+
+TypedArray.prototype method dispatch.
+
+Defined in =src/runtime-typed-arrays-methods-es2023.lisp=.
+
+* RegExp (ES2015+ native engine)
+** =%js-regex-exec=
+#+begin_src lisp
+(cl-cc/javascript:%js-regex-exec re str &optional (start 0))
+#+end_src
+
+Execute RE against STR starting at START.
+
+Defined in =src/runtime-regex-api.lisp=.
+
+** =%js-regex-test=
+#+begin_src lisp
+(cl-cc/javascript:%js-regex-test re str)
+#+end_src
+
+RegExp.prototype.test(str) — return t if match found.
+
+Defined in =src/runtime-regex-api.lisp=.
+
+** =%js-string-match-regex=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-match-regex str re)
+#+end_src
+
+String.prototype.match(regexp).
+
+Defined in =src/runtime-regex-api.lisp=.
+
+** =%js-string-search-regex=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-search-regex str re)
+#+end_src
+
+String.prototype.search(regexp) — return index or -1.
+
+Defined in =src/runtime-regex-api.lisp=.
+
+** =%js-string-replace-regex=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-replace-regex str re replacement)
+#+end_src
+
+String.prototype.replace(regexp, replacement).
+
+Defined in =src/runtime-regex-api.lisp=.
+
+** =%js-string-replace-all-regex=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-replace-all-regex str re replacement)
+#+end_src
+
+String.prototype.replaceAll with regex (must have /g flag).
+
+Defined in =src/runtime-regex-api.lisp=.
+
+** =%js-string-split-regex=
+#+begin_src lisp
+(cl-cc/javascript:%js-string-split-regex str &optional re limit)
+#+end_src
+
+String.prototype.split with regex separator.
+
+Defined in =src/runtime-regex-api.lisp=.
+
+* ES2023 Array methods
+** =%js-array-to-reversed=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-to-reversed arr)
+#+end_src
+
+Array.prototype.toReversed() — return reversed copy.
+
+Defined in =src/runtime-array-es2023.lisp=.
+
+** =%js-array-to-sorted=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-to-sorted arr &optional compare-fn)
+#+end_src
+
+Array.prototype.toSorted([compareFn]) — return sorted copy (stable, non-mutating).
+
+Defined in =src/runtime-array-es2023.lisp=.
+
+** =%js-array-to-spliced=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-to-spliced arr start &optional (delete-count nil delete-count-supplied-p) &rest items)
+#+end_src
+
+Array.prototype.toSpliced(start, deleteCount, ...items) — return modified copy.
+
+Defined in =src/runtime-array-es2023.lisp=.
+
+** =%js-array-with=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-with arr index value)
+#+end_src
+
+Array.prototype.with(index, value) — return copy with element replaced.
+
+Defined in =src/runtime-array-es2023.lisp=.
+
+** =%js-array-find-last=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-find-last arr pred)
+#+end_src
+
+Array.prototype.findLast(pred) -- last element satisfying PRED, or undefined.
+
+Defined in =src/runtime-array-es2023.lisp=.
+
+** =%js-array-find-last-index=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-find-last-index arr pred)
+#+end_src
+
+Bridge for =Array.prototype.findLastIndex=.
+
+Defined in =src/runtime-array-es2023.lisp=.
+
+** =%js-array-at=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-at arr index)
+#+end_src
+
+Array.prototype.at(index) — supports negative indices.
+
+Defined in =src/runtime-array-es2023.lisp=.
+
+** =%js-array-of=
+#+begin_src lisp
+(cl-cc/javascript:%js-array-of &rest elements)
+#+end_src
+
+Array.of(...elements) — create array from positional arguments.
+
+Defined in =src/runtime-array-es2023.lisp=.
+
+* Date (ES2015+)
+** =%js-date-p=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-p x)
+#+end_src
+
+True when X is a JS =Date=.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-make-date=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-date &optional (arg +js-undefined+) &rest more)
+#+end_src
+
+Construct a JS Date object.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-now=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-now)
+#+end_src
+
+Return current time as milliseconds since the Unix epoch (Date.now()).
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-get-time=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-get-time date)
+#+end_src
+
+Date.prototype.getTime() → milliseconds since Unix epoch.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-get-full-year=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-get-full-year date)
+#+end_src
+
+Bridge for =Date.prototype.getFullYear=.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-get-month=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-get-month date)
+#+end_src
+
+Bridge for =Date.prototype.getMonth=.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-get-date=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-get-date date)
+#+end_src
+
+Bridge for =Date.prototype.getDate=.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-get-hours=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-get-hours date)
+#+end_src
+
+Bridge for =Date.prototype.getHours=.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-get-minutes=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-get-minutes date)
+#+end_src
+
+Bridge for =Date.prototype.getMinutes=.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-get-seconds=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-get-seconds date)
+#+end_src
+
+Bridge for =Date.prototype.getSeconds=.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-get-day=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-get-day date)
+#+end_src
+
+Bridge for =Date.prototype.getDay=.
+
+Defined in =src/runtime-date.lisp=.
+
+** =%js-date-to-iso-string=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-to-iso-string date)
+#+end_src
+
+Date.prototype.toISOString() → 'YYYY-MM-DDTHH:MM:SS.mmmZ'.
+
+Defined in =src/runtime-date-methods.lisp=.
+
+** =%js-date-to-string=
+#+begin_src lisp
+(cl-cc/javascript:%js-date-to-string date)
+#+end_src
+
+Date.prototype.toString() — simplified.
+
+Defined in =src/runtime-date-methods.lisp=.
+
+** =*js-date-method-table*=
+#+begin_src lisp
+cl-cc/javascript:*js-date-method-table*
+#+end_src
+
+Alist of Date.prototype method name -> host function.
+
+Defined in =src/runtime-date-methods.lisp=.
+
+* Well-known symbols
+** =%js-symbol-iterator=
+#+begin_src lisp
+cl-cc/javascript:%js-symbol-iterator
+#+end_src
+
+Symbol.iterator — used by for...of and spread.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-to-primitive=
+#+begin_src lisp
+cl-cc/javascript:%js-symbol-to-primitive
+#+end_src
+
+Symbol.toPrimitive — type coercion hook.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-to-string-tag=
+#+begin_src lisp
+cl-cc/javascript:%js-symbol-to-string-tag
+#+end_src
+
+Symbol.toStringTag — Object.prototype.toString tag.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-has-instance=
+#+begin_src lisp
+cl-cc/javascript:%js-symbol-has-instance
+#+end_src
+
+Symbol.hasInstance — instanceof hook.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-species=
+#+begin_src lisp
+cl-cc/javascript:%js-symbol-species
+#+end_src
+
+Symbol.species — constructor for derived objects.
+
+Defined in =src/runtime-symbol.lisp=.
+
+** =%js-symbol-async-iterator=
+#+begin_src lisp
+cl-cc/javascript:%js-symbol-async-iterator
+#+end_src
+
+Symbol.asyncIterator — async iteration protocol.
+
+Defined in =src/runtime-symbol.lisp=.
+
+* Object extended built-ins
+** =%js-object-without-keys=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-without-keys obj keys)
+#+end_src
+
+Return a copy of OBJ without the given KEYS (vector of strings).
+
+Defined in =src/runtime-object-ops.lisp=.
+
+** =%js-object-group-by=
+#+begin_src lisp
+(cl-cc/javascript:%js-object-group-by iterable key-fn)
+#+end_src
+
+Object.groupBy(iterable, keyFn): group values into a null-prototype object.
+
+Defined in =src/runtime-object-ops.lisp=.
+
+* Iterator helpers (stage-3 / ES2025)
+** =%js-iterator-map=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-map iter fn)
+#+end_src
+
+Bridge for =Iterator.prototype.map=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-filter=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-filter iter fn)
+#+end_src
+
+Bridge for =Iterator.prototype.filter=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-reduce=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-reduce iter fn &optional (init +js-undefined+))
+#+end_src
+
+Bridge for =Iterator.prototype.reduce=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-take=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-take iter n)
+#+end_src
+
+Bridge for =Iterator.prototype.take=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-drop=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-drop iter n)
+#+end_src
+
+Bridge for =Iterator.prototype.drop=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-flat-map=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-flat-map iter fn)
+#+end_src
+
+Bridge for =Iterator.prototype.flatMap=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-for-each=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-for-each iter fn)
+#+end_src
+
+Bridge for =Iterator.prototype.forEach=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-some=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-some iter fn)
+#+end_src
+
+Bridge for =Iterator.prototype.some=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-every=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-every iter fn)
+#+end_src
+
+Bridge for =Iterator.prototype.every=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-find=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-find iter fn)
+#+end_src
+
+Bridge for =Iterator.prototype.find=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iterator-to-array=
+#+begin_src lisp
+(cl-cc/javascript:%js-iterator-to-array iter)
+#+end_src
+
+Bridge for =Iterator.prototype.toArray=.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-add-iterator-helpers!=
+#+begin_src lisp
+(cl-cc/javascript:%js-add-iterator-helpers! it)
+#+end_src
+
+Attach ES2025 Iterator.prototype methods and @@iterator to IT.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-make-cl-iterator=
+#+begin_src lisp
+(cl-cc/javascript:%js-make-cl-iterator get-next-fn)
+#+end_src
+
+Create a JS iterator object from a CL thunk that returns (value .
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-iter-next=
+#+begin_src lisp
+(cl-cc/javascript:%js-iter-next iter)
+#+end_src
+
+Advance iter; return (values value done-p).
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+** =%js-vec-to-iter=
+#+begin_src lisp
+(cl-cc/javascript:%js-vec-to-iter vec)
+#+end_src
+
+Create iterator over a vector.
+
+Defined in =src/runtime-collections-iterators.lisp=.
+
+* Re-exported symbols
+=src/package.lisp= re-exports roughly 70 symbols this repository does not define, so that generated/using code can reference them without package-qualifying every call — the same reasoning the =%js-= prefix note above gives for the runtime bridge helpers. Each group is defined and documented by its own sibling package; this page does not duplicate their lambda lists, since that documentation is already authoritative there and would drift out of sync here.
+
+- *AST node constructors and accessors* (=make-ast-call=, =make-ast-let=, =ast-var-name=, =ast-int-value=, =ast-call-func=, and similar) — defined in =cl-cc-ast=. The parser builds these nodes directly; see [[file:architecture.org][Architecture]] for how the frontend hands them to =cl-cc='s pipeline.
+- =register-backend-bridge-provider=, =register-backend-global-seeder=, =register-backend-parser=, =register-backend-vm-integration-installer= — defined in =cl-cc-bootstrap=. Called once, at load time, from =src/vm-integration.lisp=, to register this frontend with =cl-cc='s pipeline.
+- =make-channel=, =send=, =recv= — defined in =cl-concurrent-kit=. Used by =src/runtime-generator.lisp= for a generator's suspend/resume coroutine hand-off; see that file's header comment.
+- =parse=, =stringify=, =json-parse-error=, =json-parse-error-position= — defined in =cl-json-kit=. Back =JSON.parse= / =JSON.stringify= (=src/runtime-json.lisp=).
+- =find-time-zone=, =format-zone-offset=, and the =zoned-date-time-*= family — defined in =cl-date-kit=. Back the =Temporal= runtime's IANA time-zone support (=src/runtime-temporal*.lisp=).

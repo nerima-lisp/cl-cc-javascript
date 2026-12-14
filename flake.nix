@@ -6,14 +6,21 @@
     # release tests pass, so it is less likely to land a broken build.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-    # cl-nix-forge supplies `fromAsdSystem` and `mkDocsSite`. Its package
+    # cl-nix-forge supplies `fromAsdSystem` and `mkOrgsiteDocs`. Its package
     # preset is not used: at v0.7.4, `lispDerivation` only runs
     # `(require "asdf") (asdf:load-system "<name>")`, so it cannot set up
     # this repository's dependency roots or run the compile/test scripts. The
     # custom phases below handle those steps. Recheck
     # `lib/core/asdf-derivation.nix` before replacing them after an upgrade.
     cl-nix-forge = {
-      url = "github:nerima-lisp/cl-nix-forge/950a8224940539a97c112a6b872f0ae5b6c115db";
+      url = "github:nerima-lisp/cl-nix-forge/v0.8.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.orgsite.follows = "orgsite";
+    };
+
+    # Renders docs/ into the site that `packages.docs` builds.
+    orgsite = {
+      url = "github:nerima-lisp/orgsite/v0.1.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -151,6 +158,7 @@
       self,
       nixpkgs,
       cl-nix-forge,
+      orgsite,
       cl-cc-ast,
       cl-cc-bootstrap,
       cl-cc-parse,
@@ -218,7 +226,7 @@
 
       # treefmt drives `nix fmt` and the `checks.<system>.formatting` gate.
       # Scope is Nix only: nixfmt is a zero-footgun, low-diff formatter, whereas
-      # YAML formatters mangle the GitHub Actions `on:` key and Markdown
+      # YAML formatters mangle the GitHub Actions `on:` key and Org
       # reformatting would churn the whole docs tree.
       treefmtEval = forAllSystems (
         system:
@@ -282,25 +290,16 @@
 
           default = cl-cc-javascript;
 
-          # Rendered documentation site (Material for MkDocs), via
-          # cl-nix-forge's `mkDocsSite` (lib/batteries/docs.nix) -- a pure,
-          # dependency-graph-agnostic builder that produces byte-for-byte the
-          # same derivation this file used to hand-roll: `mkdocs build
-          # --strict`, fully offline (Material bundles its own assets), --
-          # promoting a broken link or an unlisted page to a build failure.
-          # The source root is the repository, not ./docs, because mkdocs runs
-          # from the repository root with `-f docs/mkdocs.yml`.
-          docs = cl.mkDocsSite {
-            root = ./.;
-            fileset = pkgs.lib.fileset.unions [
-              ./docs/mkdocs.yml
-              ./docs/src
-            ];
-            mkdocsYmlName = "docs/mkdocs.yml";
+          # Rendered documentation site. `orgsite build` fails on a broken link,
+          # a page missing from the nav in docs/orgsite.org, or unsupported
+          # Org syntax.
+          docs = cl.mkOrgsiteDocs {
+            root = ./docs;
+            orgsite = orgsite.packages.${system}.default;
             pname = "cl-cc-javascript-docs";
             inherit version;
             meta = {
-              description = "Rendered MkDocs (Material) documentation for cl-cc-javascript";
+              description = "Documentation for cl-cc-javascript";
               homepage = "https://github.com/nerima-lisp/cl-cc-javascript";
               license = pkgs.lib.licenses.mit;
             };
@@ -368,7 +367,7 @@
           pkgs = nixpkgs.legacyPackages.${system};
           cl = cl-nix-forge.lib.${system};
           # The Temporal time-zone tests read real IANA data through
-          # cl-date-kit's TZDIR/zoneinfo lookup (see docs/src/reference/compatibility.md),
+          # cl-date-kit's TZDIR/zoneinfo lookup (see docs/src/reference/compatibility.org),
           # so the Nix sandbox needs its own zoneinfo tree: nixpkgs' `tzdata`
           # package, not whatever the host happens to have at
           # /usr/share/zoneinfo, which the sandbox does not expose anyway.
@@ -455,8 +454,8 @@
           feature-lint = cl.mkFeatureLintCheck {
             src = ./.;
             featureDefinitions = "nix/feature-dependencies.sexp";
-            glossary = "docs/src/reference/glossary.md";
-            glossaryHeadingPrefix = "## ";
+            glossary = "docs/src/reference/glossary.org";
+            glossaryHeadingPrefix = "* ";
             exportSurface = "t/export-surface.txt";
             mode = "transition";
             legacyInternalRefs = "t/legacy-internal-refs.sexp";
@@ -481,7 +480,7 @@
           # turning the formatter into an enforced CI gate.
           formatting = treefmtEval.${system}.config.build.check self;
 
-          # `packages.docs` runs `mkdocs build --strict`, so a broken link or a
+          # `packages.docs` runs `orgsite build`, so a broken link or a
           # page missing from the nav fails here rather than after the merge to
           # main, in the publish workflow.
           docs = self.packages.${system}.docs;
