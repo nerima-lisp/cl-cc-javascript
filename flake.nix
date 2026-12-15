@@ -510,6 +510,7 @@
             ];
             text = ''
               ${exportDependencyEnv}
+              export TZ=UTC
               export TZDIR="${pkgs.tzdata}/share/zoneinfo"
               exec timeout --kill-after=30 900 sbcl --script ${self}/run-tests.lisp
             '';
