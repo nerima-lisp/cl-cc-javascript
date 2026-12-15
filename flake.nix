@@ -65,7 +65,7 @@
     # like this repo sees it — checked against cl-weave's own CHANGELOG.md
     # before bumping.
     cl-weave = {
-      url = "github:nerima-lisp/cl-weave/v1.4.0";
+      url = "github:nerima-lisp/cl-weave/v1.7.0";
       flake = false;
     };
     cl-process-kit = {
@@ -92,7 +92,7 @@
     # plus an internal cl-weave test-migration and macro consolidation — no
     # public API change, checked against cl-tty-kit's CHANGELOG.md.
     cl-tty-kit = {
-      url = "github:nerima-lisp/cl-tty-kit/v1.6.1";
+      url = "github:nerima-lisp/cl-tty-kit/v1.10.0";
       flake = false;
     };
     cl-codec-kit = {
@@ -121,7 +121,7 @@
     # "### Changed" section line by line for a signature change to any of
     # the three before bumping; found none.
     cl-concurrent-kit = {
-      url = "github:nerima-lisp/cl-concurrent-kit/v0.6.1";
+      url = "github:nerima-lisp/cl-concurrent-kit/v0.8.0";
       flake = false;
     };
     # The Temporal runtime reads TZ through `host-kit:getenv` (see
@@ -148,7 +148,7 @@
     # tool), not packages/checks: nothing in this repo's own build or test
     # suite depends on it.
     paredit-cli = {
-      url = "github:nerima-lisp/paredit-cli/v1.6.3";
+      url = "github:nerima-lisp/paredit-cli/v1.7.5";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -180,8 +180,10 @@
       paredit-cli,
     }:
     let
-      # CI gates this package on x86_64-linux.
-      systems = [ "x86_64-linux" ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-darwin"
+      ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
 
       # Single source of truth for the package version: the `:version` form in
